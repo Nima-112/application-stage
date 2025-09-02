@@ -1,0 +1,207 @@
+-- Création des types énumérés
+CREATE TYPE user_role AS ENUM ('ADMIN', 'RECRUITER', 'CANDIDATE');
+CREATE TYPE job_offer_status AS ENUM ('OPEN', 'CLOSED');
+CREATE TYPE application_status AS ENUM ('PENDING', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'ACCEPTED', 'REJECTED');
+CREATE TYPE skill_level AS ENUM ('BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT');
+CREATE TYPE interview_status AS ENUM ('SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED');
+CREATE TYPE question_type AS ENUM ('TEXT', 'QCM', 'ORAL');
+CREATE TYPE question_category AS ENUM ('GENERAL', 'TECHNICAL', 'BEHAVIORAL');
+
+-- Table des utilisateurs (table de base)
+CREATE TABLE "user" (
+    id VARCHAR PRIMARY KEY,
+    name VARCHAR,
+    email VARCHAR UNIQUE NOT NULL,
+    hashed_password VARCHAR NOT NULL,
+    image VARCHAR,
+    role user_role NOT NULL,
+    phone VARCHAR,
+    address VARCHAR,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table des administrateurs (hérite de user)
+CREATE TABLE admin (
+    user_id VARCHAR PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+    access_level INTEGER NOT NULL,
+    department VARCHAR,
+    permissions JSONB,
+    last_login_time TIMESTAMP WITHOUT TIME ZONE
+);
+
+-- Table des recruteurs (hérite de user)
+CREATE TABLE recruteur (
+    user_id VARCHAR PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+    company VARCHAR NOT NULL,
+    position VARCHAR NOT NULL,
+    department VARCHAR,
+    hiring_quota INTEGER,
+    specialization VARCHAR
+);
+
+-- Table des candidats (hérite de user)
+CREATE TABLE candidat (
+    user_id VARCHAR PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+    cnie VARCHAR,  -- Carte Nationale d'Identité Électronique
+    date_of_birth DATE,
+    nationality VARCHAR,
+    current_job_title VARCHAR,
+    years_of_experience INTEGER,
+    education_level VARCHAR,
+    availability_date DATE,
+    preferred_job_type VARCHAR,
+    preferred_location VARCHAR
+);
+
+-- Table des offres d'emploi
+CREATE TABLE joboffer (
+    id VARCHAR PRIMARY KEY,
+    title VARCHAR NOT NULL,
+    description TEXT NOT NULL,
+    requirements TEXT NOT NULL,
+    location VARCHAR NOT NULL,
+    salary VARCHAR,
+    company VARCHAR NOT NULL,
+    recruiter_id VARCHAR NOT NULL REFERENCES recruteur(user_id) ON DELETE CASCADE,
+    status job_offer_status NOT NULL DEFAULT 'OPEN',
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table des candidatures
+CREATE TABLE jobapplication (
+    id VARCHAR PRIMARY KEY,
+    candidate_id VARCHAR NOT NULL REFERENCES candidat(user_id) ON DELETE CASCADE,
+    job_offer_id VARCHAR NOT NULL REFERENCES joboffer(id) ON DELETE CASCADE,
+    status application_status NOT NULL DEFAULT 'PENDING',
+    cv VARCHAR NOT NULL,
+    cover_letter TEXT,
+    interview_score FLOAT,
+    interview_report TEXT,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table des compétences
+CREATE TABLE skill (
+    id VARCHAR PRIMARY KEY,
+    name VARCHAR UNIQUE NOT NULL
+);
+
+-- Table de liaison entre candidatures et compétences
+CREATE TABLE applicationskill (
+    id VARCHAR PRIMARY KEY,
+    job_application_id VARCHAR NOT NULL REFERENCES jobapplication(id) ON DELETE CASCADE,
+    skill_id VARCHAR NOT NULL REFERENCES skill(id) ON DELETE CASCADE,
+    level skill_level NOT NULL
+);
+
+-- Table des formations
+CREATE TABLE education (
+    id VARCHAR PRIMARY KEY,
+    job_application_id VARCHAR NOT NULL REFERENCES jobapplication(id) ON DELETE CASCADE,
+    institution VARCHAR NOT NULL,
+    degree VARCHAR NOT NULL,
+    field_of_study VARCHAR NOT NULL,
+    start_date TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+    end_date TIMESTAMP WITHOUT TIME ZONE,
+    description TEXT
+);
+
+-- Table des expériences professionnelles
+CREATE TABLE experience (
+    id VARCHAR PRIMARY KEY,
+    job_application_id VARCHAR NOT NULL REFERENCES jobapplication(id) ON DELETE CASCADE,
+    company VARCHAR NOT NULL,
+    position VARCHAR NOT NULL,
+    location VARCHAR,
+    start_date TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+    end_date TIMESTAMP WITHOUT TIME ZONE,
+    description TEXT
+);
+
+-- Table des sessions d'entretien
+CREATE TABLE interviewsession (
+    id VARCHAR PRIMARY KEY,
+    job_application_id VARCHAR NOT NULL REFERENCES jobapplication(id) ON DELETE CASCADE,
+    candidate_id VARCHAR NOT NULL REFERENCES candidat(user_id),
+    job_offer_id VARCHAR NOT NULL REFERENCES joboffer(id),
+    start_time TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+    end_time TIMESTAMP WITHOUT TIME ZONE,
+    duration INTEGER,
+    total_score FLOAT,
+    report TEXT,
+    recommendation TEXT,
+    status interview_status NOT NULL DEFAULT 'SCHEDULED'
+);
+
+-- Table des questions d'entretien
+CREATE TABLE interviewquestion (
+    id VARCHAR PRIMARY KEY,
+    interview_session_id VARCHAR NOT NULL REFERENCES interviewsession(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    type question_type NOT NULL,
+    options JSONB,
+    correct_answer VARCHAR,
+    category question_category NOT NULL,
+    skill_required VARCHAR
+);
+
+-- Table des réponses aux questions d'entretien
+CREATE TABLE interviewanswer (
+    id VARCHAR PRIMARY KEY,
+    interview_session_id VARCHAR NOT NULL REFERENCES interviewsession(id) ON DELETE CASCADE,
+    question_id VARCHAR NOT NULL REFERENCES interviewquestion(id) ON DELETE CASCADE,
+    answer TEXT NOT NULL,
+    is_correct BOOLEAN,
+    score FLOAT
+);
+
+-- Table pour les tâches administratives
+CREATE TABLE admin_task (
+    id VARCHAR PRIMARY KEY,
+    admin_id VARCHAR NOT NULL REFERENCES admin(user_id) ON DELETE CASCADE,
+    task_name VARCHAR NOT NULL,
+    description TEXT,
+    status VARCHAR NOT NULL,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP WITHOUT TIME ZONE
+);
+
+-- Table pour les activités des recruteurs
+CREATE TABLE recruiter_activity (
+    id VARCHAR PRIMARY KEY,
+    recruiter_id VARCHAR NOT NULL REFERENCES recruteur(user_id) ON DELETE CASCADE,
+    activity_type VARCHAR NOT NULL,
+    description TEXT,
+    timestamp TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Création des index pour améliorer les performances
+CREATE INDEX idx_user_email ON "user"(email);
+CREATE INDEX idx_user_role ON "user"(role);
+CREATE INDEX idx_admin_department ON admin(department);
+CREATE INDEX idx_recruteur_company ON recruteur(company);
+CREATE INDEX idx_candidat_experience ON candidat(years_of_experience);
+CREATE INDEX idx_joboffer_title ON joboffer(title);
+CREATE INDEX idx_joboffer_recruiter ON joboffer(recruiter_id);
+CREATE INDEX idx_joboffer_status ON joboffer(status);
+CREATE INDEX idx_jobapplication_candidate ON jobapplication(candidate_id);
+CREATE INDEX idx_jobapplication_joboffer ON jobapplication(job_offer_id);
+CREATE INDEX idx_jobapplication_status ON jobapplication(status);
+CREATE INDEX idx_skill_name ON skill(name);
+CREATE INDEX idx_applicationskill_jobapplication ON applicationskill(job_application_id);
+CREATE INDEX idx_applicationskill_skill ON applicationskill(skill_id);
+CREATE INDEX idx_education_jobapplication ON education(job_application_id);
+CREATE INDEX idx_experience_jobapplication ON experience(job_application_id);
+CREATE INDEX idx_interviewsession_jobapplication ON interviewsession(job_application_id);
+CREATE INDEX idx_interviewsession_candidate ON interviewsession(candidate_id);
+CREATE INDEX idx_interviewsession_joboffer ON interviewsession(job_offer_id);
+CREATE INDEX idx_interviewsession_status ON interviewsession(status);
+CREATE INDEX idx_interviewquestion_session ON interviewquestion(interview_session_id);
+CREATE INDEX idx_interviewquestion_type ON interviewquestion(type);
+CREATE INDEX idx_interviewquestion_category ON interviewquestion(category);
+CREATE INDEX idx_interviewanswer_session ON interviewanswer(interview_session_id);
+CREATE INDEX idx_interviewanswer_question ON interviewanswer(question_id);
+

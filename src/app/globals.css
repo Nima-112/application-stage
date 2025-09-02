@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Define font faces directly */
+@font-face {
+  font-family: 'Geist Sans';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Arial');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Courier New');
+  font-display: swap;
+}
+
+:root {
+  --background: #dff2fe;
+  --foreground: #024a70;
+  --font-geist-sans: 'Geist Sans', Arial, sans-serif;
+  --font-geist-mono: 'Geist Mono', 'Courier New', monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+  --background: #f0fdfa;
+  --foreground: #162456; /*navbar and stuff */
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans);
+}
